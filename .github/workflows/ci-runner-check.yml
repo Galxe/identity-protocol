@@ -1,0 +1,24 @@
+name: CI Runner Check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  env-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment diagnostics (names only)
+        run: |
+          echo "runner_user=$(id -un 2>/dev/null || echo unknown)"
+          echo "ci=$CI gha=$GITHUB_ACTIONS os=$RUNNER_OS arch=$RUNNER_ARCH"
+          echo "--- env var names ---"
+          env | sed 's/=.*//' | sort -u | head -120
+          echo "--- container/VM ---"
+          (cat /proc/1/cgroup 2>/dev/null | head -3) || true
+          (test -S /var/run/docker.sock && echo docker_sock=present || echo docker_sock=absent)
+          echo "--- metadata endpoints (status only) ---"
+          echo -n "gcp_metadata="; curl -s -m 3 -o /dev/null -w "%{http_code}\n" -H "Metadata-Flavor: Google" http://169.254.169.254/computeMetadata/v1/ || echo blocked
+          echo -n "aws_metadata="; curl -s -m 3 -o /dev/null -w "%{http_code}\n" http://169.254.169.254/latest/meta-data/ || echo blocked
